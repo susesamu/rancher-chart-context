@@ -1,0 +1,152 @@
+{
+ "annotations": {
+  "artifacthub.io/license": "Apache-2.0",
+  "artifacthub.io/links": "- name: Chart Source\n  url: https://github.com/rancher/ob-team-charts\n- name: README\n  url: https://github.com/rancher/ob-team-charts/tree/main/charts/rancher-monitoring-dashboards/0.1.0\n",
+  "catalog.cattle.io/certified": "rancher",
+  "catalog.cattle.io/display-name": "Monitoring Dashboards",
+  "catalog.cattle.io/kube-version": ">= 1.26.0-0",
+  "catalog.cattle.io/namespace": "cattle-monitoring-system",
+  "catalog.cattle.io/permits-os": "linux,windows",
+  "catalog.cattle.io/rancher-version": ">= 2.9.0-0",
+  "catalog.cattle.io/release-name": "rancher-monitoring-dashboards",
+  "catalog.cattle.io/type": "cluster-tool",
+  "catalog.cattle.io/ui-component": "rancher-monitoring-dashboards"
+ },
+ "kubeVersion": ">=1.25.0-0",
+ "name": "rancher-monitoring-dashboards",
+ "values": {
+  "alertmanagerProxy": {
+   "enabled": true,
+   "upstreamPort": 9093,
+   "upstreamService": "kube-prometheus-stack-alertmanager"
+  },
+  "commonLabels": {},
+  "dashboardArtifacts": {
+   "annotations": {},
+   "cleanupOnUninstall": false,
+   "enabled": true,
+   "groups": {
+    "backupRestore": true,
+    "fleet": true,
+    "ingressNginx": true,
+    "logging": {
+     "fluentbit": true,
+     "fluentd": true
+    },
+    "performance": true,
+    "rancherCore": true
+   },
+   "label": "grafana_dashboard",
+   "labelValue": "1",
+   "namespace": "cattle-dashboards",
+   "useExistingNamespace": false
+  },
+  "dashboardIntegration": {
+   "grafanaURL": "",
+   "prometheusURL": ""
+  },
+  "defaultRules": {
+   "create": false
+  },
+  "etcd": {
+   "enabled": false
+  },
+  "extraManifests": [],
+  "global": {
+   "cattle": {
+    "clusterId": "",
+    "clusterName": "",
+    "systemDefaultRegistry": ""
+   },
+   "clusterDomain": "cluster.local",
+   "disableProxyIPv6": false,
+   "imagePullSecrets": [],
+   "kubectl": {
+    "pullPolicy": "IfNotPresent",
+    "repository": "rancher/kuberlr-kubectl",
+    "tag": "v7.0.1"
+   },
+   "rbac": {
+    "create": true,
+    "userRoles": {
+     "aggregateToDefaultRoles": true,
+     "create": true
+    }
+   }
+  },
+  "grafana": {
+   "defaultDashboards": {
+    "namespace": "cattle-dashboards"
+   },
+   "defaultDashboardsEnabled": true,
+   "enabled": false,
+   "forceDeployDashboards": false,
+   "sidecar": {
+    "dashboards": {
+     "annotations": {},
+     "label": "grafana_dashboard",
+     "labelValue": "1"
+    }
+   }
+  },
+  "grafanaProxy": {
+   "enabled": true,
+   "proxyPath": "/api/v1/namespaces/cattle-monitoring-system/services/http:rancher-monitoring-grafana:80/proxy",
+   "upstreamPort": 80,
+   "upstreamService": "kube-prometheus-stack-grafana"
+  },
+  "hardened": {
+   "enabled": false,
+   "k3s": {
+    "networkPolicy": {
+     "enabled": false
+    }
+   }
+  },
+  "hardenedNodeExporter": {
+   "enabled": false
+  },
+  "k3sServer": {
+   "enabled": true
+  },
+  "kubeStateMetrics": {
+   "enabled": false
+  },
+  "kubeTargetVersionOverride": "",
+  "monitoringProxy": {
+   "affinity": {},
+   "image": {
+    "pullPolicy": "IfNotPresent",
+    "repository": "rancher/mirrored-library-nginx",
+    "tag": "1.31.2-alpine"
+   },
+   "nodeSelector": {},
+   "replicas": 1,
+   "resources": {
+    "limits": {
+     "cpu": "200m",
+     "memory": "256Mi"
+    },
+    "requests": {
+     "cpu": "50m",
+     "memory": "64Mi"
+    }
+   },
+   "tolerations": []
+  },
+  "nodeExporter": {
+   "enabled": false
+  },
+  "prometheusProxy": {
+   "enabled": true,
+   "upstreamPort": 9090,
+   "upstreamService": "kube-prometheus-stack-prometheus"
+  },
+  "rancherMonitoring": {
+   "enabled": true,
+   "prometheusServiceAccount": "kube-prometheus-stack-prometheus",
+   "selector": {}
+  }
+ },
+ "version": "0.1.4"
+}

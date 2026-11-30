@@ -22,8 +22,30 @@ jobs:
         run: make vet
       - name: test
         run: make test
-      - name: core module stays dependency-free
+      - name: core module dependencies are allow-listed
         run: |
-          if grep -q '^require' go.mod; then
-            echo "core module must not add dependencies (IMPLEMENTATION_PLAN.md §2)"; exit 1
-          fi
+          # The library may only depend on Masterminds/semver.
+          deps=$(go list -m -f '{{if not .Main}}{{.Path}}{{end}}' all | grep -v '^$' || true)
+          bad=$(echo "$deps" | grep -vx 'github.com/Masterminds/semver/v3' || true)
+          if [ -n "$bad" ]; then echo "unexpected dependencies:"; echo "$bad"; exit 1; fi
+
+  render:
+    # Separate module: Helm v4 needs a newer Go than the library.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: rancher/charts
+          path: rancher-charts
+          sparse-checkout: |
+            charts/rancher-monitoring
+            charts/prometheus-federator
+            charts/neuvector
+            charts/rancher-logging
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: test/render/go.sum
+      - name: render tests
+        run: make render CHARTS_REPO=rancher-charts

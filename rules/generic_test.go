@@ -7,8 +7,7 @@ import (
 	"github.com/susesamu/rancher-chart-context/rules"
 )
 
-// Parity with install.vue addGlobalValuesTo on a fresh install of rancher-monitoring:
-// the values the UI would send, minus the RKE1 prefixes (§9.2) and empty strings (§9.4).
+// Same values the UI injects on a fresh install, minus the RKE1 prefixes and empty strings.
 func TestGenericValuesFreshInstall(t *testing.T) {
 	res := resolve(t, cc.Input{Facts: downstreamRKE2(), Chart: loadChart(t, "rancher-monitoring")})
 
@@ -44,9 +43,7 @@ func TestGenericUserWins(t *testing.T) {
 	}
 }
 
-// A pasted full values.yaml carries the chart defaults (prometheus-federator declares
-// url/clusterId/systemProjectId as ""). Values equal to the chart default count as unset,
-// matching the UI, which only sends the diff from defaults.
+// A pasted values.yaml (prometheus-federator declares url: "" etc.) must not block injection.
 func TestChartDefaultsDoNotBlockInjection(t *testing.T) {
 	chart := loadChart(t, "prometheus-federator")
 	res := resolve(t, cc.Input{Facts: downstreamRKE2(), Chart: chart, UserValues: chart.Values})
@@ -63,7 +60,7 @@ func TestNoEmptyStrings(t *testing.T) {
 	res := resolve(t, cc.Input{Facts: facts, Chart: loadChart(t, "prometheus-federator")})
 
 	wantValue(t, res.Values, rules.PathClusterID, "local")
-	wantValue(t, res.Values, rules.PathClusterName, "local") // falls back to ID (§9.8)
+	wantValue(t, res.Values, rules.PathClusterName, "local") // falls back to the ID
 	wantAbsent(t, res.Values, rules.PathURL)
 	wantAbsent(t, res.Values, rules.PathSystemProjectID)
 	wantAbsent(t, res.Values, rules.PathRegistry)
@@ -76,8 +73,7 @@ func TestWindows(t *testing.T) {
 	res := resolve(t, cc.Input{Facts: f, Chart: loadChart(t, "rancher-logging")})
 	wantValue(t, res.Values, rules.PathWindowsEnabled, true)
 
-	// A user opting out with false while the chart default is also false: the UI diff drops
-	// it and re-injects true, so parity re-injects too. PreservePaths is the escape hatch.
+	// false equals the chart default, so it counts as unset (as in the UI) unless preserved.
 	user := map[string]any{"global": map[string]any{"cattle": map[string]any{"windows": map[string]any{"enabled": false}}}}
 	mon := loadChart(t, "rancher-monitoring") // declares windows.enabled: false
 	res = resolve(t, cc.Input{Facts: f, Chart: mon, UserValues: user})

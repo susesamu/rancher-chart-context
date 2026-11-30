@@ -19,6 +19,7 @@
   "catalog.cattle.io/ui-component": "monitoring",
   "catalog.cattle.io/upstream-version": "80.9.1"
  },
+ "kubeVersion": ">=1.25.0-0",
  "name": "rancher-monitoring",
  "values": {
   "additionalPrometheusRulesMap": {},

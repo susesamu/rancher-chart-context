@@ -1,39 +1,63 @@
-// Package rules contains the built-in chartcontext rules.
-//
-// Each rule documents where the behavior comes from today (UI, Terraform provider, Rancher
-// server) and any intentional difference, referencing IMPLEMENTATION_PLAN.md §9 decisions.
+// Package rules holds the built-in rules. docs/rules.md documents each one and where its
+// behavior comes from.
 package rules
 
 import cc "github.com/susesamu/rancher-chart-context"
 
+// Rule IDs. Records refer to them, so never rename a released ID.
+const (
+	idClusterID             = "global.cluster-id"
+	idClusterName           = "global.cluster-name"
+	idServerURL             = "global.url"
+	idSystemProjectID       = "global.system-project-id"
+	idWindows               = "global.windows"
+	idRegistry              = "global.registry"
+	idMonitoringClusterType = "monitoring.cluster-type"
+	idDashboardsClusterType = "monitoring-dashboards.cluster-type"
+	idLoggingSources        = "logging.provider-sources"
+	idLonghornWindows       = "longhorn.windows"
+	idMonitoringWindows     = "monitoring.windows"
+	idNamespace             = "target.namespace"
+	idReleaseName           = "target.release-name"
+	idAutoInstallGVR        = "deps.auto-install-gvr"
+	idAutoInstall           = "deps.auto-install"
+	idRequiresGVR           = "deps.requires-gvr"
+	idPermitsOS             = "os.permits"
+	idRancherVersion        = "version.rancher"
+	idKubeVersion           = "version.kube"
+	idScope                 = "scope"
+	idResources             = "resources"
+	idManaged               = "managed"
+)
+
 // Options tunes the default rule set.
 type Options struct {
-	// EnableNewWindowsRules turns on rules that fix Windows gaps the UI never handled
-	// (Longhorn windowsCluster, monitoring windowsMonitoring). Off by default (§9.7).
-	// Reserved: these rules ship in phase 2.
+	// EnableNewWindowsRules adds longhorn.windows and monitoring.windows, which the UI never had.
 	EnableNewWindowsRules bool
+	// BlockOnVersionMismatch makes version.rancher and version.kube blocking instead of warnings.
+	BlockOnVersionMismatch bool
 }
 
-// Default returns the built-in rules in execution order:
-// generic values, then chart-specific values, then placement, then dependencies.
-// Dependencies run last because they copy the main chart's resolved "global".
+// Default returns the built-in rules in order: values, chart-specific values, placement,
+// dependencies (which copy the resolved global), then validations.
 func Default(opts Options) []cc.Rule {
 	out := []cc.Rule{
-		ClusterID,
-		ClusterName,
-		ServerURL,
-		SystemProjectID,
-		Windows,
-		Registry,
-		Namespace,
-		ReleaseName,
-		AutoInstall,
+		ClusterID, ClusterName, ServerURL, SystemProjectID, Windows, Registry,
+		MonitoringClusterType, DashboardsClusterType, LoggingProviderSources,
 	}
-	_ = opts
-	return out
+	if opts.EnableNewWindowsRules {
+		out = append(out, LonghornWindows, MonitoringWindows)
+	}
+	return append(out,
+		Namespace, ReleaseName,
+		AutoInstallGVR, AutoInstall, // GVR providers install before CRD charts, as in the UI
+		RequiresGVR, PermitsOS,
+		RancherVersion(opts.BlockOnVersionMismatch), KubeVersion(opts.BlockOnVersionMismatch),
+		Scope, Resources, Managed,
+	)
 }
 
-// rule is a small adapter so rules can be declared as values.
+// rule lets rules be declared as values. A nil match matches every chart.
 type rule struct {
 	id    string
 	match func(cc.Chart) bool
@@ -42,11 +66,14 @@ type rule struct {
 
 func (r rule) ID() string { return r.id }
 
-func (r rule) Matches(c cc.Chart) bool {
-	if r.match == nil {
-		return true
-	}
-	return r.match(c)
-}
+func (r rule) Matches(c cc.Chart) bool { return r.match == nil || r.match(c) }
 
 func (r rule) Apply(p *cc.Plan) error { return r.apply(p) }
+
+func hasAnnotation(key string) func(cc.Chart) bool {
+	return func(c cc.Chart) bool { return c.Annotation(key) != "" }
+}
+
+func chartNamed(name string) func(cc.Chart) bool {
+	return func(c cc.Chart) bool { return c.Name == name }
+}

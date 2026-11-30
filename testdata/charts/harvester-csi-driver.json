@@ -11,6 +11,7 @@
   "catalog.cattle.io/ui-component": "harvester-csi-driver",
   "catalog.cattle.io/upstream-version": "0.1.32"
  },
+ "kubeVersion": "",
  "name": "harvester-csi-driver",
  "values": {
   "cloudConfig": {

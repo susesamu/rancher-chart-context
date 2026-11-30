@@ -10,6 +10,7 @@
   "catalog.cattle.io/rancher-version": ">= 2.14.0-0 < 2.15.0-0",
   "catalog.cattle.io/release-name": "prometheus-federator"
  },
+ "kubeVersion": "",
  "name": "prometheus-federator",
  "values": {
   "global": {

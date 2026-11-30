@@ -37,7 +37,7 @@ in.PreservePaths = []string{"global.cattle.systemDefaultRegistry"}
 | Mode | Meaning | Recorded? |
 |---|---|---|
 | `set-if-unset` | The key was not user-set and the rule wrote it. A chart-default value already there is replaced. | yes |
-| `force` | The rule overwrote whatever was there. No built-in rule uses it yet. | yes |
+| (no-op) | The value the rule would write **equals the chart's default** and the user didn't set the key. Nothing is written, because Helm applies the default anyway. This matches the UI, which never sends default-equal values. | no |
 | `adopted` | The key already held **exactly** the value the rule would write (typically injected by the UI). Nothing changed. | yes |
 
 Adoption is checked before "user set". So during the migration, values the UI already injected end up in the
@@ -66,9 +66,12 @@ themselves are never stored, so URLs and names don't leak into annotations.
 {"v":1,"i":[{"p":"global.cattle.clusterId","r":"global.cluster-id","h":"3f1c…"}]}
 ```
 
-The consumer persists `Record.Encode()` as the annotation `chartcontext.cattle.io/record` on the release, and
-passes `DecodeRecord(...)` back as `Input.Previous` on the next upgrade. When `Operation == Upgrade` and
-`Previous` is set, before any rule runs:
+The consumer persists `Record.Encode()` as the annotation `chartcontext.cattle.io/record` on the release. On the next
+upgrade it passes the deployed release's chart annotations as `Input.DeployedChartAnnotations`, and the engine decodes the
+record from there. A consumer can also decode it itself and pass `Input.Previous`, which takes precedence. An unreadable
+record is ignored with an `engine` **warning**.
+
+When `Operation == Upgrade` and a record is available, before any rule runs:
 
 - **A recorded path still holds the hashed value:** the user never touched it. It is removed, so the rules recompute it from current facts.
   - For example, a changed `server-url` reaches the release.
@@ -82,7 +85,8 @@ kept. Once the release has gone through one upgrade with the library, it carries
 This replaces the UI's `removeGlobalValuesFrom` (`install.vue:1389-1431`). That function deletes values equal to the
 *current* facts, so it can't refresh a value whose fact changed, and it can't tell a user who chose the same value.
 
-`DecodeRecord` rejects unknown schema versions. Callers should then proceed with `Previous = nil` rather than misread a newer format.
+`DecodeRecord` rejects unknown schema versions, so an older library never misreads a newer format. The upgrade then proceeds
+without a record.
 
 ## Diagnostics
 

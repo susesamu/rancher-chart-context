@@ -9,9 +9,8 @@ and which rules use it. Paths are relative to the rancher/rancher repo.
 | Field | Source | Used by |
 |---|---|---|
 | `ServerURL` | setting `server-url` (`pkg/settings/setting.go:122`). Use `server-url`, not `internal-server-url`; it is what the UI injects and what users reach. | `global.url` |
-| `Version` | setting `server-version` (`setting.go:123`) | planned `version.rancher` |
+| `Version` | setting `server-version` (`setting.go:123`) | `version.rancher` |
 | `SystemDefaultRegistry` | setting `system-default-registry` (`setting.go:328`, env `CATTLE_BASE_REGISTRY`) | `global.registry` |
-| `GlobalPullSecrets` | setting `system-default-registry-pull-secrets` (`setting.go:332`), comma-separated secret names in `cattle-system` | informational; pull secrets stay in helmop |
 
 ## `ClusterFacts`
 
@@ -22,13 +21,14 @@ unless noted.
 |---|---|---|
 | `ID` | `metadata.name` (`local`, `c-xxxxx`, `c-m-xxxxx`) | `global.cluster-id`, `global.cluster-name` (fallback) |
 | `DisplayName` | `spec.displayName`. The UI's `nameDisplay` chain also tries the `field.cattle.io/name` annotation, then the name. | `global.cluster-name` |
-| `IsLocal` | `spec.internal == true` | planned `scope` |
-| `Type` | `chartcontext.NormalizeClusterType(status.provider, status.driver)` | planned chart rules |
-| `RawProvider` / `RawDriver` | `status.provider` (line 314, set by kubernetes-provider-detector, also label `provider.cattle.io`) / `status.driver` (line 313; constants at 165-174) | diagnostics |
-| `KubernetesVersion` | `status.version.gitVersion`, e.g. `v1.34.2+rke2r1` | planned `version.kube` |
-| `WindowsWorkers` / `LinuxWorkers` | `status.windowsWorkerCount` / `status.linuxWorkerCount` (lines 336-337), counted from worker nodes' `kubernetes.io/os` label in `pkg/controllers/management/clusterstats/statsaggregator.go:117-136` | `global.windows`, planned `os.permits`, C4/C5 |
+| `IsLocal` | `spec.internal == true`. `scope` also treats ID `local` as local. | `scope` |
+| `Type` | `chartcontext.NormalizeClusterType(status.provider, status.driver)`. `status.provider` is set by kubernetes-provider-detector (`cluster_types.go:314`); `status.driver` is at line 313. | chart-specific rules |
+| `KubernetesVersion` | `status.version.gitVersion`, e.g. `v1.34.2+rke2r1` | `version.kube` |
+| `WindowsWorkers` / `LinuxWorkers` | `status.windowsWorkerCount` / `status.linuxWorkerCount` (lines 336-337), counted from worker nodes' `kubernetes.io/os` label in `pkg/controllers/management/clusterstats/statsaggregator.go:117-136` | `global.windows`, `os.permits`, `longhorn.windows`, `monitoring.windows` |
 | `PrivateRegistryURL` | see below | `global.registry` |
 | `SystemProjectID` | see below | `global.system-project-id` |
+| `AvailableCPUCores` / `AvailableMemoryBytes` | `status.allocatable.{cpu,memory}` minus `status.requested.{cpu,memory}`, floored at 0. **Nil** when allocatable is 0 or unknown, as in the UI (`management.cattle.io.cluster.js:654-674`). | `resources` |
+| `InstalledGVRs` | API resources the downstream cluster serves, as `<steve schema id>/<version>`, e.g. `monitoring.coreos.com.prometheus/v1` (the format of the `*-gvr` annotations). **Nil** means unknown, and GVR requirements are then not checked. | `deps.requires-gvr` |
 
 ### `PrivateRegistryURL` (cluster-level registry)
 

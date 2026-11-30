@@ -18,7 +18,7 @@ func TestPlacementInstall(t *testing.T) {
 		t.Errorf("expected info diagnostics for replaced placement, got %+v", res.Diagnostics)
 	}
 
-	// Applies to any chart with the annotations, not only certified=rancher (§9.6).
+	// Applies to any chart with the annotations, not only certified ones.
 	chart.Annotations = map[string]string{cc.AnnotationNamespace: "partner-ns"}
 	res = resolve(t, cc.Input{Facts: downstreamRKE2(), Chart: chart, Namespace: "default", ReleaseName: "x"})
 	if res.Target.Namespace != "partner-ns" || res.Target.ReleaseName != "x" || res.Target.ReleaseNameForced {

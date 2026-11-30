@@ -7,6 +7,7 @@
   "catalog.cattle.io/permits-os": "linux,windows",
   "catalog.cattle.io/release-name": "fleet-crd"
  },
+ "kubeVersion": "",
  "name": "fleet-crd",
  "values": {},
  "version": "109.0.8+up0.15.8-alpha.1"

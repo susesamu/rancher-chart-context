@@ -21,6 +21,7 @@ func loadChart(t *testing.T, name string) cc.Chart {
 	var f struct {
 		Name        string            `json:"name"`
 		Version     string            `json:"version"`
+		KubeVersion string            `json:"kubeVersion"`
 		Annotations map[string]string `json:"annotations"`
 		Values      map[string]any    `json:"values"`
 	}
@@ -28,7 +29,7 @@ func loadChart(t *testing.T, name string) cc.Chart {
 		t.Fatal(err)
 	}
 	return cc.Chart{
-		Name: f.Name, Version: f.Version, Annotations: f.Annotations, Values: f.Values,
+		Name: f.Name, Version: f.Version, KubeVersion: f.KubeVersion, Annotations: f.Annotations, Values: f.Values,
 		Repo: cc.RepoRef{Name: "rancher-charts", Type: "cluster", IsRancherRepo: true},
 	}
 }
@@ -45,7 +46,6 @@ func downstreamRKE2() cc.Facts {
 			ID:                "c-m-abc12",
 			DisplayName:       "prod-east",
 			Type:              cc.ClusterTypeRKE2,
-			RawProvider:       "rke2",
 			KubernetesVersion: "v1.34.2+rke2r1",
 			LinuxWorkers:      3,
 			SystemProjectID:   "p-sys01",

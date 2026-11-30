@@ -5,6 +5,7 @@
   "catalog.cattle.io/namespace": "cattle-monitoring-system",
   "catalog.cattle.io/release-name": "rancher-monitoring-crd"
  },
+ "kubeVersion": "",
  "name": "rancher-monitoring-crd",
  "values": {
   "global": {

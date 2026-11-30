@@ -56,8 +56,7 @@ func TestInputNotMutated(t *testing.T) {
 	}
 }
 
-// Resolving an already-resolved result changes nothing. This is what makes the UI (which still
-// injects) and the server (running the library) safe to overlap during migration.
+// Resolving a resolved result changes nothing, so UI and server can overlap during migration.
 func TestIdempotent(t *testing.T) {
 	in := cc.Input{Operation: cc.Install, Facts: facts(), Chart: chart()}
 	first := mustResolve(t, in)
@@ -117,8 +116,7 @@ func TestUpgradeDropsValueWhoseFactDisappeared(t *testing.T) {
 	}
 }
 
-// Values the UI already injected are adopted into the record, so the next upgrade can refresh
-// them even though the server did not place them.
+// Values the UI already injected are adopted into the record, so upgrades can refresh them.
 func TestAdoptsUIInjectedValues(t *testing.T) {
 	ui := map[string]any{"global": map[string]any{"cattle": map[string]any{"clusterId": "c-m-1", "url": "https://new.example.com"}}}
 	res := mustResolve(t, cc.Input{Operation: cc.Install, Facts: facts(), Chart: chart(), UserValues: ui})
@@ -211,6 +209,51 @@ func TestNormalizeClusterType(t *testing.T) {
 	for _, tt := range tests {
 		if got := cc.NormalizeClusterType(tt.provider, tt.driver); got != tt.want {
 			t.Errorf("NormalizeClusterType(%q, %q) = %q, want %q", tt.provider, tt.driver, got, tt.want)
+		}
+	}
+}
+
+// The record is read from the deployed annotations when Previous is nil.
+func TestRecordFromDeployedAnnotations(t *testing.T) {
+	old := facts()
+	old.Rancher.ServerURL = "https://old.example.com"
+	installed := mustResolve(t, cc.Input{Operation: cc.Install, Facts: old, Chart: chart()})
+	enc, err := installed.Record.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	in := cc.Input{Operation: cc.Upgrade, Facts: facts(), Chart: chart(), UserValues: installed.Values,
+		DeployedChartAnnotations: map[string]string{cc.AnnotationRecord: enc}}
+	if got := at(mustResolve(t, in).Values, "global.cattle.url"); got != "https://new.example.com" {
+		t.Errorf("url = %v, want refreshed from the annotation's record", got)
+	}
+
+	in.DeployedChartAnnotations[cc.AnnotationRecord] = "garbage"
+	res := mustResolve(t, in)
+	if got := at(res.Values, "global.cattle.url"); got != "https://old.example.com" {
+		t.Errorf("url = %v, want kept when the record is unreadable", got)
+	}
+	found := false
+	for _, d := range res.Diagnostics {
+		found = found || (d.RuleID == cc.EngineRuleID && d.Severity == cc.SeverityWarning)
+	}
+	if !found {
+		t.Errorf("want an engine warning, got %+v", res.Diagnostics)
+	}
+}
+
+// A value equal to the chart default is neither written nor recorded.
+func TestDefaultEqualValuesAreNotWritten(t *testing.T) {
+	c := chart()
+	c.Values["global"].(map[string]any)["cattle"].(map[string]any)["url"] = "https://new.example.com"
+	res := mustResolve(t, cc.Input{Operation: cc.Install, Facts: facts(), Chart: c})
+	if values.Has(res.Values, values.MustParsePath("global.cattle.url")) {
+		t.Errorf("url equals the chart default and must not be written: %v", res.Values)
+	}
+	for _, inj := range res.Injections {
+		if inj.Path == "global.cattle.url" {
+			t.Errorf("must not be recorded: %+v", inj)
 		}
 	}
 }

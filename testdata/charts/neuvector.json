@@ -13,6 +13,7 @@
   "catalog.cattle.io/type": "cluster-tool",
   "catalog.cattle.io/upstream-version": "2.11.2"
  },
+ "kubeVersion": "",
  "name": "neuvector",
  "values": {
   "admissionwebhook": {

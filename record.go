@@ -7,19 +7,16 @@ import (
 	"github.com/susesamu/rancher-chart-context/internal/values"
 )
 
-// RecordSchemaVersion is the current Record format version.
 const RecordSchemaVersion = 1
 
-// Record lists the values Rancher injected into a release. It is persisted with the release
-// (Chart.yaml annotation AnnotationRecord) so a later upgrade can tell injected values the user
-// never touched (refresh them) from values the user changed (keep them).
-// Only hashes are stored, never the values themselves.
+// Record lists the paths Rancher injected into a release, with value hashes (never the values).
+// On upgrade it separates injected values the user never touched (refreshed) from ones they
+// changed (kept).
 type Record struct {
 	SchemaVersion int                 `json:"v"`
 	Injections    []RecordedInjection `json:"i,omitempty"`
 }
 
-// RecordedInjection is one injected path.
 type RecordedInjection struct {
 	Path      string `json:"p"`
 	RuleID    string `json:"r"`
@@ -36,7 +33,7 @@ func newRecord(injs []Injection) (Record, error) {
 		}
 		ri := RecordedInjection{Path: inj.Path, RuleID: inj.RuleID, ValueHash: h}
 		if i, ok := index[inj.Path]; ok {
-			rec.Injections[i] = ri // last write to a path wins
+			rec.Injections[i] = ri
 			continue
 		}
 		index[inj.Path] = len(rec.Injections)
@@ -45,17 +42,13 @@ func newRecord(injs []Injection) (Record, error) {
 	return rec, nil
 }
 
-// Encode returns the compact JSON form stored in AnnotationRecord.
+// Encode returns the value to store in AnnotationRecord.
 func (r Record) Encode() (string, error) {
 	b, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	return string(b), err
 }
 
-// DecodeRecord parses an AnnotationRecord value. Unknown schema versions are rejected so an
-// older library never misreads a newer record; callers should then proceed without Previous.
+// DecodeRecord parses an AnnotationRecord value. Unknown schema versions are rejected.
 func DecodeRecord(s string) (*Record, error) {
 	var r Record
 	if err := json.Unmarshal([]byte(s), &r); err != nil {

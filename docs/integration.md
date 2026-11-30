@@ -3,7 +3,10 @@
 ## Calling the library
 
 ```go
-engine := chartcontext.NewEngine(rules.Default(rules.Options{})...) // build once, reuse; it is stateless
+engine := chartcontext.NewEngine(rules.Default(rules.Options{
+	EnableNewWindowsRules:  false, // longhorn.windows, monitoring.windows
+	BlockOnVersionMismatch: false, // version.rancher / version.kube block instead of warn
+})...) // build once, reuse; it is stateless
 
 res, err := engine.Resolve(chartcontext.Input{
 	Operation:        chartcontext.Install,      // or Upgrade
@@ -14,8 +17,9 @@ res, err := engine.Resolve(chartcontext.Input{
 	Namespace:        request.Namespace,
 	ReleaseName:      request.ReleaseName,
 	PreservePaths:    nil,                       // optional, see semantics.md
-	Previous:         previousRecord,            // upgrade: decoded from the deployed release, or nil
-	Index:            index,                     // optional: resolves auto-install dependencies
+	DeployedChartAnnotations: deployed,          // upgrade: Chart.yaml annotations of the deployed release
+	                                             // (App CR spec.chart.metadata.annotations); the record is read from here
+	Index:            index,                     // optional: resolves auto-install and auto-install-gvr dependencies
 })
 ```
 
@@ -36,7 +40,8 @@ This is the first consumer. It covers the UI, Terraform `rancher2_app_v2`, and a
 |---|---|---|
 | Build `Facts` | new `pkg/catalogv2/helmop/chartcontext.go` | from settings, the v3 Cluster, the provisioning Cluster and Projects (facts.md) |
 | Build `Chart` | `getChartCommand`, which already loads the chart tarball and captures `values.yaml` as `ChartBaseValues` (`operation.go:613-691`) | parse `ChartBaseValues` into `Chart.Values`, and the Chart.yaml annotations into `Chart.Annotations` |
-| Decode `Previous` | upgrade only | read `chartcontext.cattle.io/record` from the deployed release's chart metadata (also on the `App` CR, `spec.chart.metadata.annotations`) |
+| Deployed annotations | upgrade only | pass the deployed release's chart annotations (the `App` CR's `spec.chart.metadata.annotations`) as `DeployedChartAnnotations`. The engine reads the record from there, and the `managed` check uses them too. |
+| Optional facts | — | `AvailableCPUCores` / `AvailableMemoryBytes` and `InstalledGVRs` enable `resources` and `deps.requires-gvr`. Leave them nil if they are costly to gather; the checks are then skipped. |
 | Call `Resolve` | `getInstallCommand` / `getUpgradeCommand`, once per main chart | today the request's `charts[]` already holds the CRD chart sent by the UI or Terraform. During migration, pass it as `DependencyValues` and keep the client's entry if the library returns the same dependency. |
 | Apply values | replace `ChartInstall.Values` / `ChartUpgrade.Values` | **before** `createNamespaceAndPullSecrets`. Pull-secret injection reads `global.cattle.systemDefaultRegistry` from these values. |
 | Persist record | add it to the request `Annotations` | helmop already injects request annotations into the packaged Chart.yaml (`addAnnotations`), so the record travels with the release with no new storage |
@@ -56,5 +61,6 @@ The UI keeps injecting `global.cattle.*` until phase 5. That is safe:
 
 ## Version and dependency constraints
 
-- The core module targets **Go 1.23** and depends only on the standard library. Phase 2 adds `github.com/Masterminds/semver/v3`, which every consumer already pulls in.
+- The core module targets **Go 1.23**. Its only dependency is `github.com/Masterminds/semver/v3` (≥ v3.3.0), which every consumer already
+  pulls in: rancher and fleet at v3.5.0, terraform-provider-rancher2 at v3.3.0. CI enforces this allow-list.
 - It doesn't import Kubernetes, wrangler, Helm, or rancher/rancher types, so it fits consumers on apimachinery 0.32 to 0.37 and on Helm v3 or v4.

@@ -2,7 +2,7 @@ package chartcontext
 
 import "strings"
 
-// Chart annotations (Chart.yaml metadata.annotations) read by the rules.
+// Chart.yaml annotations used by the rules.
 const (
 	AnnotationAutoInstall    = "catalog.cattle.io/auto-install"
 	AnnotationAutoInstallGVR = "catalog.cattle.io/auto-install-gvr"
@@ -10,41 +10,35 @@ const (
 	AnnotationProvidesGVR    = "catalog.cattle.io/provides-gvr"
 	AnnotationNamespace      = "catalog.cattle.io/namespace"
 	AnnotationReleaseName    = "catalog.cattle.io/release-name"
-	AnnotationCertified      = "catalog.cattle.io/certified"
 	AnnotationPermitsOS      = "catalog.cattle.io/permits-os"
 	AnnotationKubeVersion    = "catalog.cattle.io/kube-version"
 	AnnotationRancherVersion = "catalog.cattle.io/rancher-version"
 	AnnotationScope          = "catalog.cattle.io/scope"
 	AnnotationRequestsCPU    = "catalog.cattle.io/requests-cpu"
 	AnnotationRequestsMemory = "catalog.cattle.io/requests-memory"
-
-	// AnnotationRecord carries the injection Record of a release (see record.go).
-	AnnotationRecord = "chartcontext.cattle.io/record"
+	AnnotationManaged        = "catalog.cattle.io/managed" // on a deployed chart
+	AnnotationFleetBundleID  = "fleet.cattle.io/bundle-id" // on a deployed chart
+	AnnotationRecord         = "chartcontext.cattle.io/record"
 )
 
 // Chart is the chart being installed or upgraded.
 type Chart struct {
-	Name    string
-	Version string
-	Repo    RepoRef
-	// Annotations are the Chart.yaml metadata annotations.
+	Name        string
+	Version     string
+	KubeVersion string // Chart.yaml kubeVersion
+	Repo        RepoRef
 	Annotations map[string]string
-	// Values is the chart's own values.yaml. Rules use it to detect which keys a chart declares.
-	Values map[string]any
+	Values      map[string]any // the chart's values.yaml
 }
 
-// RepoRef identifies the repository a chart comes from.
+// RepoRef identifies a chart repository.
 type RepoRef struct {
-	Name string
-	// Type is "cluster" (ClusterRepo) or "namespace".
-	Type string
-	// IsRancherRepo is true for Rancher's own chart repositories (e.g. rancher-charts).
+	Name          string
+	Type          string // "cluster" or "namespace"
 	IsRancherRepo bool
-	// IsAppCollection is true for the SUSE Application Collection.
-	IsAppCollection bool
 }
 
-// Annotation returns a trimmed annotation value ("" if absent).
+// Annotation returns the trimmed annotation value.
 func (c Chart) Annotation(key string) string {
 	return strings.TrimSpace(c.Annotations[key])
 }

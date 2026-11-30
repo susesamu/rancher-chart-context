@@ -12,6 +12,7 @@
   "catalog.cattle.io/type": "cluster-tool",
   "catalog.cattle.io/upstream-version": "1.12.1"
  },
+ "kubeVersion": "",
  "name": "longhorn",
  "values": {
   "annotations": {},

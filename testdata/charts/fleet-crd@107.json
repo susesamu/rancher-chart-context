@@ -1,0 +1,14 @@
+{
+ "annotations": {
+  "catalog.cattle.io/certified": "rancher",
+  "catalog.cattle.io/hidden": "true",
+  "catalog.cattle.io/namespace": "cattle-fleet-system",
+  "catalog.cattle.io/os": "linux",
+  "catalog.cattle.io/permits-os": "linux,windows",
+  "catalog.cattle.io/release-name": "fleet-crd"
+ },
+ "kubeVersion": "",
+ "name": "fleet-crd",
+ "values": {},
+ "version": "107.0.16+up0.13.16"
+}

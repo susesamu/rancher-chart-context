@@ -2,9 +2,8 @@ package chartcontext
 
 import "strings"
 
-// Facts is everything the rules know about the Rancher installation and the target cluster.
-// The library never gathers facts itself: consumers (Rancher's catalog API, the CLI, the
-// facts ConfigMap publisher) fill this struct through their own adapters.
+// Facts is what the rules know about Rancher and the target cluster. Callers fill it;
+// docs/facts.md lists where each field comes from.
 type Facts struct {
 	Rancher RancherFacts
 	Cluster ClusterFacts
@@ -12,48 +11,32 @@ type Facts struct {
 
 // RancherFacts are management-plane settings.
 type RancherFacts struct {
-	// ServerURL is the "server-url" setting.
-	ServerURL string
-	// Version is the "server-version" setting.
-	Version string
-	// SystemDefaultRegistry is the global "system-default-registry" setting.
-	SystemDefaultRegistry string
-	// GlobalPullSecrets is the "system-default-registry-pull-secrets" setting, split on commas
-	// (secret names in cattle-system). Informational: pull secret handling stays in helmop.
-	GlobalPullSecrets []string
+	ServerURL             string // server-url
+	Version               string // server-version
+	SystemDefaultRegistry string // system-default-registry
 }
 
-// ClusterFacts describe the cluster a chart is installed into.
+// ClusterFacts describe the target cluster. Zero values mean unknown.
 type ClusterFacts struct {
-	// ID is the management cluster name: "local", "c-xxxxx" or "c-m-xxxxx".
-	ID string
-	// DisplayName is the cluster's spec.displayName.
-	DisplayName string
-	// IsLocal is true for the cluster Rancher runs in (spec.internal).
-	IsLocal bool
-	// Type is the normalized distribution/provider. Use NormalizeClusterType to derive it.
-	Type ClusterType
-	// RawProvider and RawDriver are status.provider and status.driver, kept for diagnostics.
-	RawProvider string
-	RawDriver   string
-	// KubernetesVersion is the cluster's git version, e.g. "v1.34.2+rke2r1".
-	KubernetesVersion string
-	// WindowsWorkers and LinuxWorkers are status.windowsWorkerCount / status.linuxWorkerCount.
-	WindowsWorkers int
-	LinuxWorkers   int
-	// PrivateRegistryURL is the cluster-level system default registry, already resolved by the
-	// adapter (imported/hosted: spec.importedConfig.privateRegistryURL; provisioning v2:
-	// the system-default-registry key of the rkeConfig machine config). Empty if none.
-	PrivateRegistryURL string
-	// SystemProjectID is the ID of this cluster's System project, without the cluster prefix
-	// ("p-xxxxx"). Adapters must scope the lookup to this cluster.
-	SystemProjectID string
+	ID                 string // "local", "c-xxxxx" or "c-m-xxxxx"
+	DisplayName        string
+	IsLocal            bool
+	Type               ClusterType // see NormalizeClusterType
+	KubernetesVersion  string      // e.g. "v1.34.2+rke2r1"
+	WindowsWorkers     int
+	LinuxWorkers       int
+	PrivateRegistryURL string // cluster-level registry, if any
+	SystemProjectID    string // "p-xxxxx", scoped to this cluster
+	// Available capacity (allocatable minus requested); nil if unknown.
+	AvailableCPUCores    *float64
+	AvailableMemoryBytes *float64
+	// InstalledGVRs are served API resources as "<schema id>/<version>"; nil if unknown.
+	InstalledGVRs []string
 }
 
-// HasWindowsWorkers reports whether the cluster has at least one Windows worker node.
 func (c ClusterFacts) HasWindowsWorkers() bool { return c.WindowsWorkers > 0 }
 
-// NameOrID returns the display name, falling back to the cluster ID (IMPLEMENTATION_PLAN.md §9.8).
+// NameOrID returns the display name, or the ID if it is empty.
 func (c ClusterFacts) NameOrID() string {
 	if c.DisplayName != "" {
 		return c.DisplayName
@@ -61,7 +44,7 @@ func (c ClusterFacts) NameOrID() string {
 	return c.ID
 }
 
-// ClusterType is a normalized Kubernetes distribution / hosting provider.
+// ClusterType is a normalized distribution or hosting provider.
 type ClusterType string
 
 const (
@@ -72,16 +55,12 @@ const (
 	ClusterTypeGKE       ClusterType = "gke"
 	ClusterTypeKubeadm   ClusterType = "kubeadm"
 	ClusterTypeHarvester ClusterType = "harvester"
-	// ClusterTypeRKE1 is recognized so it is not misreported, but no rule targets it (RKE1 is EOL).
-	ClusterTypeRKE1  ClusterType = "rke1"
-	ClusterTypeOther ClusterType = "other"
+	ClusterTypeRKE1      ClusterType = "rke1" // recognized only; RKE1 is EOL
+	ClusterTypeOther     ClusterType = "other"
 )
 
-// NormalizeClusterType derives a ClusterType from status.provider (set by
-// kubernetes-provider-detector), falling back to status.driver when the provider is empty.
-//
-// It replaces three slightly different UI checks: monitoring/index.vue (prefix "rke2"),
-// monitoring/ClusterSelector.vue (exact match) and logging/index.vue (split on ".").
+// NormalizeClusterType maps status.provider (or status.driver when the provider is empty) to a
+// ClusterType.
 func NormalizeClusterType(provider, driver string) ClusterType {
 	p := strings.ToLower(strings.TrimSpace(provider))
 	if p == "" {

@@ -1,0 +1,102 @@
+{
+ "annotations": {
+  "catalog.cattle.io/auto-install": "rancher-backup-crd=match",
+  "catalog.cattle.io/certified": "rancher",
+  "catalog.cattle.io/display-name": "Rancher Backups",
+  "catalog.cattle.io/kube-version": ">= 1.32.0-0 < 1.35.0-0",
+  "catalog.cattle.io/namespace": "cattle-resources-system",
+  "catalog.cattle.io/os": "linux",
+  "catalog.cattle.io/permits-os": "linux,windows",
+  "catalog.cattle.io/provides-gvr": "resources.cattle.io.resourceset/v1",
+  "catalog.cattle.io/rancher-version": ">= 2.13.0-0 < 2.14.0-0",
+  "catalog.cattle.io/release-name": "rancher-backup",
+  "catalog.cattle.io/scope": "management",
+  "catalog.cattle.io/type": "cluster-tool",
+  "catalog.cattle.io/ui-component": "rancher-backup",
+  "catalog.cattle.io/upstream-version": "9.0.8"
+ },
+ "kubeVersion": ">= 1.32.0-0",
+ "name": "rancher-backup",
+ "values": {
+  "affinity": {},
+  "debug": false,
+  "global": {
+   "cattle": {
+    "psp": {
+     "enabled": false
+    },
+    "systemDefaultRegistry": ""
+   },
+   "kubectl": {
+    "repository": "rancher/kuberlr-kubectl",
+    "tag": "v6.1.3"
+   }
+  },
+  "image": {
+   "repository": "rancher/backup-restore-operator",
+   "tag": "v9.0.8"
+  },
+  "imagePullPolicy": "Always",
+  "imagePullSecrets": [],
+  "monitoring": {
+   "metrics": {
+    "enabled": false,
+    "rancherBackupDurationBuckets": "0.5, 1, 2.5, 5, 7.5, 10, 30, 60, 120"
+   },
+   "prometheusRules": {
+    "customRules": {
+     "enabled": false,
+     "rules": []
+    },
+    "defaultAlert": {
+     "enabled": false,
+     "labels": {
+      "severity": "critical"
+     },
+     "window": "5m"
+    }
+   },
+   "serviceMonitor": {
+    "additionalLabels": {},
+    "enabled": false,
+    "metricRelabelings": [],
+    "relabelings": []
+   }
+  },
+  "noProxy": "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.svc,.cluster.local",
+  "nodeSelector": {},
+  "optionalResources": {
+   "kubewarden": {
+    "enabled": false
+   }
+  },
+  "persistence": {
+   "enabled": false,
+   "size": "2Gi",
+   "storageClass": "-",
+   "volumeName": ""
+  },
+  "priorityClassName": "",
+  "resources": {},
+  "s3": {
+   "bucketName": "",
+   "credentialSecretName": "",
+   "credentialSecretNamespace": "",
+   "enabled": false,
+   "endpoint": "",
+   "endpointCA": "",
+   "folder": "",
+   "insecureTLSSkipVerify": false,
+   "region": ""
+  },
+  "securityContext": {
+   "runAsNonRoot": true
+  },
+  "serviceAccount": {
+   "annotations": {}
+  },
+  "tolerations": [],
+  "trace": false
+ },
+ "version": "108.0.8+up9.0.8"
+}

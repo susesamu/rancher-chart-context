@@ -14,6 +14,7 @@
   "catalog.cattle.io/ui-component": "logging",
   "catalog.cattle.io/upstream-version": "4.10.0"
  },
+ "kubeVersion": ">=1.33.0-0",
  "name": "rancher-logging",
  "values": {
   "additionalLoggingSources": {
