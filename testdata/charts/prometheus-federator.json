@@ -1,0 +1,178 @@
+{
+ "annotations": {
+  "catalog.cattle.io/certified": "rancher",
+  "catalog.cattle.io/display-name": "Prometheus Federator",
+  "catalog.cattle.io/kube-version": ">= 1.33.0-0 < 1.36.0-0",
+  "catalog.cattle.io/namespace": "cattle-monitoring-system",
+  "catalog.cattle.io/os": "linux,windows",
+  "catalog.cattle.io/permits-os": "linux,windows",
+  "catalog.cattle.io/provides-gvr": "helm.cattle.io.projecthelmchart/v1alpha1",
+  "catalog.cattle.io/rancher-version": ">= 2.14.0-0 < 2.15.0-0",
+  "catalog.cattle.io/release-name": "prometheus-federator"
+ },
+ "name": "prometheus-federator",
+ "values": {
+  "global": {
+   "cattle": {
+    "clusterId": "",
+    "projectLabel": "field.cattle.io/projectId",
+    "psp": {
+     "enabled": false
+    },
+    "systemDefaultRegistry": "",
+    "systemProjectId": "",
+    "url": ""
+   },
+   "imagePullSecrets": [],
+   "rbac": {
+    "create": true,
+    "userRoles": {
+     "aggregateToDefaultRoles": true,
+     "create": true
+    }
+   }
+  },
+  "helmController": {
+   "deployment": {
+    "enabled": false,
+    "image": {
+     "pullPolicy": "IfNotPresent",
+     "repository": "rancher/helm-controller",
+     "tag": "v0.16.26"
+    },
+    "replicas": 1
+   }
+  },
+  "helmProjectOperator": {
+   "additionalArgs": [],
+   "cleanup": {
+    "containerSecurityContext": {
+     "allowPrivilegeEscalation": false,
+     "capabilities": {
+      "drop": [
+       "all"
+      ]
+     },
+     "privileged": false,
+     "readOnlyRootFilesystem": true
+    },
+    "image": {
+     "pullPolicy": "IfNotPresent",
+     "repository": "rancher/kuberlr-kubectl",
+     "tag": "v7.1.3"
+    },
+    "nodeSelector": {},
+    "resources": {},
+    "securityContext": {
+     "runAsGroup": 1000,
+     "runAsNonRoot": true,
+     "runAsUser": 1000
+    },
+    "tolerations": []
+   },
+   "containerSecurityContext": {
+    "allowPrivilegeEscalation": false,
+    "capabilities": {
+     "drop": [
+      "all"
+     ]
+    },
+    "privileged": false,
+    "readOnlyRootFilesystem": true
+   },
+   "crdManagement": {
+    "detectK3sRke2": false,
+    "update": true
+   },
+   "debug": false,
+   "debugLevel": 0,
+   "hardenedNamespaces": {
+    "configuration": {
+     "networkPolicySpec": {
+      "egress": [],
+      "ingress": [],
+      "podSelector": {},
+      "policyTypes": [
+       "Ingress",
+       "Egress"
+      ]
+     },
+     "serviceAccountSpec": {
+      "automountServiceAccountToken": false,
+      "imagePullSecrets": [],
+      "secrets": []
+     }
+    },
+    "enabled": true
+   },
+   "helmApiVersion": "dummy.cattle.io/v1alpha1",
+   "helmController": {
+    "enabled": true,
+    "job": {
+     "image": {
+      "repository": "rancher/klipper-helm",
+      "tag": "v0.13.3-build20260909"
+     }
+    }
+   },
+   "helmLocker": {
+    "enabled": true,
+    "federate": {
+     "targets": [
+      "rancher-monitoring-prometheus.cattle-monitoring-system.svc:9090"
+     ]
+    }
+   },
+   "image": {
+    "pullPolicy": "IfNotPresent",
+    "registry": "",
+    "repository": "rancher/prometheus-federator",
+    "tag": "v6.0.7-rc.2"
+   },
+   "nameOverride": "",
+   "namespaceOverride": "",
+   "nodeSelector": {},
+   "otherSystemProjectLabelValues": [],
+   "projectReleaseNamespaces": {
+    "enabled": true,
+    "labelValue": ""
+   },
+   "releaseRoleBindings": {
+    "aggregate": true,
+    "clusterRoleRefs": {
+     "admin": "admin",
+     "edit": "edit",
+     "view": "view"
+    }
+   },
+   "replicas": 1,
+   "resources": {},
+   "securityContext": {
+    "runAsGroup": 1000,
+    "runAsNonRoot": true,
+    "runAsUser": 1000
+   },
+   "systemNamespacesConfigMap": {
+    "create": true,
+    "rbac": {
+     "enabled": true,
+     "subjects": [
+      {
+       "kind": "Group",
+       "name": "system:authenticated"
+      }
+     ]
+    }
+   },
+   "tolerations": [],
+   "valuesOverride": {}
+  },
+  "namespaceRegistration": {
+   "retryMax": 10,
+   "retryWaitMilliseconds": 5000,
+   "workers": 2
+  },
+  "priorityClassName": ""
+ },
+ "version": "109.0.3+up6.0.7-rc.2"
+}

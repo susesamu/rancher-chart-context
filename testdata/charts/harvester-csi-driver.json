@@ -1,0 +1,91 @@
+{
+ "annotations": {
+  "catalog.cattle.io/certified": "rancher",
+  "catalog.cattle.io/display-name": "Harvester CSI Driver",
+  "catalog.cattle.io/kube-version": ">= 1.23.0-0 < 1.36.0-0",
+  "catalog.cattle.io/namespace": "kube-system",
+  "catalog.cattle.io/os": "linux",
+  "catalog.cattle.io/permits-os": "linux",
+  "catalog.cattle.io/rancher-version": ">= 2.14.0-0 < 2.15.0-0",
+  "catalog.cattle.io/release-name": "harvester-csi-driver",
+  "catalog.cattle.io/ui-component": "harvester-csi-driver",
+  "catalog.cattle.io/upstream-version": "0.1.32"
+ },
+ "name": "harvester-csi-driver",
+ "values": {
+  "cloudConfig": {
+   "hostPath": "/var/lib/rancher/rke2/etc/config-files/",
+   "secretName": ""
+  },
+  "fullnameOverride": "",
+  "global": {
+   "cattle": {
+    "imagePullSecrets": [],
+    "systemDefaultRegistry": ""
+   }
+  },
+  "hostStorageClass": "",
+  "image": {
+   "csi": {
+    "attacher": {
+     "repository": "rancher/mirrored-longhornio-csi-attacher",
+     "tag": "v4.11.0-20260428"
+    },
+    "nodeDriverRegistrar": {
+     "repository": "rancher/mirrored-longhornio-csi-node-driver-registrar",
+     "tag": "v2.16.0-20260428"
+    },
+    "provisioner": {
+     "repository": "rancher/mirrored-longhornio-csi-provisioner",
+     "tag": "v5.3.0-20260428"
+    },
+    "resizer": {
+     "repository": "rancher/mirrored-longhornio-csi-resizer",
+     "tag": "v2.1.0-20260428"
+    },
+    "snapshotter": {
+     "repository": "rancher/mirrored-longhornio-csi-snapshotter",
+     "tag": "v8.5.0-20260428"
+    }
+   },
+   "harvester": {
+    "csiDriver": {
+     "repository": "rancher/harvester-csi-driver",
+     "tag": "v0.2.10"
+    }
+   },
+   "pullPolicy": "IfNotPresent"
+  },
+  "kubeletRootDir": "/var/lib/kubelet",
+  "nameOverride": "",
+  "nodeSelector": {
+   "kubernetes.io/os": "linux"
+  },
+  "podSecurityContext": {},
+  "replicasCount": 3,
+  "tolerations": [
+   {
+    "effect": "NoSchedule",
+    "key": "kubevirt.io/drain",
+    "operator": "Exists"
+   },
+   {
+    "effect": "NoSchedule",
+    "key": "node-role.kubernetes.io/control-plane",
+    "operator": "Equal"
+   },
+   {
+    "effect": "NoExecute",
+    "key": "node-role.kubernetes.io/etcd",
+    "operator": "Equal"
+   },
+   {
+    "effect": "NoSchedule",
+    "key": "cattle.io/os",
+    "operator": "Equal",
+    "value": "linux"
+   }
+  ]
+ },
+ "version": "109.0.5+up0.1.32"
+}
