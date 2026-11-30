@@ -194,7 +194,7 @@ Taken from the latest stable version of each chart in rancher/charts, ob-team-ch
 | `global.systemDefaultRegistry` (non-cattle) | **no current chart** | — |
 
 Provider toggles:
-- **rancher-monitoring, Chart.yaml dependency `condition:`s** (evaluated before templates, so a chart-side `lookup` can't flip them):
+- **rancher-monitoring, Chart.yaml dependency `condition:`s** (evaluated before templates, so only values can turn them on):
   - `rke{ControllerManager,Scheduler,Proxy,Etcd,IngressNginx}`
   - `rke2{ControllerManager,Scheduler,Proxy,Etcd,IngressNginx}`
   - `k3sServer`

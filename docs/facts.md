@@ -57,6 +57,5 @@ and can return another cluster's project.
 
 | Adapter | How it fills Facts |
 |---|---|
-| CLI (planned) | Rancher API with a token, or the published ConfigMap |
-| Facts ConfigMap (planned) | `cattle-system/rancher-cluster-info` is written by Rancher in every managed cluster. Its codec lives in this repo so the schema has one owner. |
+| CLI (planned) | Rancher API using the kubeconfig's credentials, or a facts file: the JSON form of `Facts`, whose field names are fixed by `json_test.go` |
 | Tests | literal structs (see `rules/helpers_test.go`) |

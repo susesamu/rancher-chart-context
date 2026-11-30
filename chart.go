@@ -33,9 +33,9 @@ type Chart struct {
 
 // RepoRef identifies a chart repository.
 type RepoRef struct {
-	Name          string
-	Type          string // "cluster" or "namespace"
-	IsRancherRepo bool
+	Name          string `json:"name,omitempty"`
+	Type          string `json:"type,omitempty"` // "cluster" or "namespace"
+	IsRancherRepo bool   `json:"isRancherRepo,omitempty"`
 }
 
 // Annotation returns the trimmed annotation value.

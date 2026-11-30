@@ -68,11 +68,11 @@ const (
 
 // Injection is one value a rule placed or adopted.
 type Injection struct {
-	Path   string
-	Value  any
-	RuleID string
-	Mode   Mode
-	Reason string
+	Path   string `json:"path"`
+	Value  any    `json:"value"`
+	RuleID string `json:"ruleID"`
+	Mode   Mode   `json:"mode"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Severity of a Diagnostic.
@@ -86,40 +86,41 @@ const (
 
 // Diagnostic is a message from a rule. Blocking means the operation must not proceed.
 type Diagnostic struct {
-	Severity Severity
-	RuleID   string
-	Path     string // optional
-	Message  string
+	Severity Severity `json:"severity"`
+	RuleID   string   `json:"ruleID"`
+	Path     string   `json:"path,omitempty"`
+	Message  string   `json:"message"`
 }
 
 // Dependency is a chart to install before the main chart, into Result.Target.Namespace.
 type Dependency struct {
-	Name        string
-	Version     string // "" means latest (unresolved only)
-	ReleaseName string
-	Repo        RepoRef
-	Values      map[string]any
-	Resolved    bool // found through the ChartIndex
-	RuleID      string
+	Name        string         `json:"name"`
+	Version     string         `json:"version,omitempty"` // "" means latest (unresolved only)
+	ReleaseName string         `json:"releaseName"`
+	Repo        RepoRef        `json:"repo"`
+	Values      map[string]any `json:"values,omitempty"`
+	Resolved    bool           `json:"resolved"` // found through the ChartIndex
+	RuleID      string         `json:"ruleID"`
 }
 
 // Target is where the release goes.
 type Target struct {
-	Namespace         string
-	ReleaseName       string
-	NamespaceForced   bool
-	ReleaseNameForced bool
+	Namespace         string `json:"namespace"`
+	ReleaseName       string `json:"releaseName"`
+	NamespaceForced   bool   `json:"namespaceForced"`
+	ReleaseNameForced bool   `json:"releaseNameForced"`
 }
 
 // Result is the outcome of Resolve.
+// The JSON form is stable.
 type Result struct {
-	Values       map[string]any // user values plus injections
-	Injections   []Injection    // in rule order
-	Dependencies []Dependency   // in install order
-	Target       Target
-	Diagnostics  []Diagnostic
+	Values       map[string]any `json:"values"`       // user values plus injections
+	Injections   []Injection    `json:"injections"`   // in rule order
+	Dependencies []Dependency   `json:"dependencies"` // in install order
+	Target       Target         `json:"target"`
+	Diagnostics  []Diagnostic   `json:"diagnostics"`
 	// Record should be stored on the release as AnnotationRecord.
-	Record Record
+	Record Record `json:"record"`
 }
 
 // Blocked reports whether any diagnostic is blocking.

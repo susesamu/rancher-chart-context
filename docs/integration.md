@@ -31,6 +31,13 @@ Then:
 4. Install `res.Dependencies` in order, then the main chart with `res.Values` into `res.Target.Namespace` / `res.Target.ReleaseName`.
 5. Persist `res.Record.Encode()` as the annotation `chartcontext.AnnotationRecord` on the main release.
 
+## Serialization
+
+`Facts` and `Result` (with its injections, diagnostics, dependencies, target and record) have a
+stable JSON form, for facts files, `explain -o json` or API responses. Field names are camelCase and
+pinned by `json_test.go`. Empty optional fields are omitted, except `installedGVRs`: `null` means
+unknown and `[]` means none installed.
+
 ## Rancher catalog API (helmop)
 
 This is the first consumer. It covers the UI, Terraform `rancher2_app_v2`, and any client of

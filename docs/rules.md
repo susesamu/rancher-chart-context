@@ -187,7 +187,7 @@ A value equal to the chart's default is not written (see [semantics.md](semantic
 ### `monitoring.cluster-type` (C1)
 
 Chart `rancher-monitoring`. Enables the exporters that match the cluster's distribution. The exporters are Chart.yaml dependency
-`condition:`s, so values are the only way to turn them on. A chart-side `lookup` couldn't do it.
+`condition:`s, so values are the only way to turn them on.
 
 Cluster type comes from `Facts.Cluster.Type`. The groups follow the UI's ClusterSelector, which matches `status.provider` exactly:
 

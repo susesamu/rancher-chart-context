@@ -3,35 +3,35 @@ package chartcontext
 import "strings"
 
 // Facts is what the rules know about Rancher and the target cluster. Callers fill it;
-// docs/facts.md lists where each field comes from.
+// docs/facts.md lists where each field comes from. The JSON form is stable.
 type Facts struct {
-	Rancher RancherFacts
-	Cluster ClusterFacts
+	Rancher RancherFacts `json:"rancher"`
+	Cluster ClusterFacts `json:"cluster"`
 }
 
 // RancherFacts are management-plane settings.
 type RancherFacts struct {
-	ServerURL             string // server-url
-	Version               string // server-version
-	SystemDefaultRegistry string // system-default-registry
+	ServerURL             string `json:"serverURL,omitempty"`             // server-url
+	Version               string `json:"version,omitempty"`               // server-version
+	SystemDefaultRegistry string `json:"systemDefaultRegistry,omitempty"` // system-default-registry
 }
 
 // ClusterFacts describe the target cluster. Zero values mean unknown.
 type ClusterFacts struct {
-	ID                 string // "local", "c-xxxxx" or "c-m-xxxxx"
-	DisplayName        string
-	IsLocal            bool
-	Type               ClusterType // see NormalizeClusterType
-	KubernetesVersion  string      // e.g. "v1.34.2+rke2r1"
-	WindowsWorkers     int
-	LinuxWorkers       int
-	PrivateRegistryURL string // cluster-level registry, if any
-	SystemProjectID    string // "p-xxxxx", scoped to this cluster
+	ID                 string      `json:"id,omitempty"` // "local", "c-xxxxx" or "c-m-xxxxx"
+	DisplayName        string      `json:"displayName,omitempty"`
+	IsLocal            bool        `json:"isLocal,omitempty"`
+	Type               ClusterType `json:"type,omitempty"`              // see NormalizeClusterType
+	KubernetesVersion  string      `json:"kubernetesVersion,omitempty"` // e.g. "v1.34.2+rke2r1"
+	WindowsWorkers     int         `json:"windowsWorkers,omitempty"`
+	LinuxWorkers       int         `json:"linuxWorkers,omitempty"`
+	PrivateRegistryURL string      `json:"privateRegistryURL,omitempty"` // cluster-level registry, if any
+	SystemProjectID    string      `json:"systemProjectID,omitempty"`    // "p-xxxxx", scoped to this cluster
 	// Available capacity (allocatable minus requested); nil if unknown.
-	AvailableCPUCores    *float64
-	AvailableMemoryBytes *float64
+	AvailableCPUCores    *float64 `json:"availableCPUCores,omitempty"`
+	AvailableMemoryBytes *float64 `json:"availableMemoryBytes,omitempty"`
 	// InstalledGVRs are served API resources as "<schema id>/<version>"; nil if unknown.
-	InstalledGVRs []string
+	InstalledGVRs []string `json:"installedGVRs"` // no omitempty: [] (none) differs from null (unknown)
 }
 
 func (c ClusterFacts) HasWindowsWorkers() bool { return c.WindowsWorkers > 0 }

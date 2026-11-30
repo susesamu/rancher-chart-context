@@ -7,7 +7,7 @@ diagnostics.
 
 These rules currently live in three drifting copies: the Rancher UI, the Terraform provider, and
 Rancher's catalog API. This library is meant to replace all three, so that every installation
-method (UI, Terraform, Fleet, the CLI and Argo CD, and charts reading a facts ConfigMap) behaves
+method that goes through Rancher code (the UI, Terraform, Fleet, and the CLI for Helm and Argo CD users) behaves
 the same way.
 
 - [docs/](docs/README.md): rule catalog, value semantics, facts reference, integration guide,
@@ -58,6 +58,7 @@ if res.Blocked() { /* report res.Diagnostics */ }
 ```sh
 make            # gofmt check, go vet, go test -race
 make cover
+make fuzz       # fuzz path parsing and record decoding (FUZZTIME=30s per target)
 make fixtures   # refresh testdata/charts from rancher/charts and ob-team-charts clones
                 #   (CHARTS_REPO=../charts OB_CHARTS_REPO=../ob-team-charts)
 make render     # render real charts with Helm v4 using the library's output (CHARTS_REPO=../charts)

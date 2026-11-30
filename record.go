@@ -57,5 +57,8 @@ func DecodeRecord(s string) (*Record, error) {
 	if r.SchemaVersion != RecordSchemaVersion {
 		return nil, fmt.Errorf("decode record: unsupported schema version %d", r.SchemaVersion)
 	}
+	if len(r.Injections) == 0 {
+		r.Injections = nil // canonical form, same as newRecord
+	}
 	return &r, nil
 }

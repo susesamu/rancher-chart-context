@@ -1,4 +1,4 @@
-.PHONY: all fmt vet test cover fixtures render
+.PHONY: all fmt vet test cover fuzz fixtures render
 
 CHARTS_REPO ?= ../charts
 OB_CHARTS_REPO ?= ../ob-team-charts
@@ -16,6 +16,13 @@ test:
 
 cover:
 	go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
+
+# Fuzz each target (FUZZTIME per target). Seed inputs already run in `make test`.
+FUZZTIME ?= 30s
+fuzz:
+	go test -run='^$$' -fuzz='^FuzzParsePath$$' -fuzztime=$(FUZZTIME) ./internal/values
+	go test -run='^$$' -fuzz='^FuzzDecodeRecord$$' -fuzztime=$(FUZZTIME) .
+	go test -run='^$$' -fuzz='^FuzzResolveWithDeployedRecord$$' -fuzztime=$(FUZZTIME) .
 
 # Refresh chart fixtures from local rancher/charts and ob-team-charts clones.
 fixtures:
