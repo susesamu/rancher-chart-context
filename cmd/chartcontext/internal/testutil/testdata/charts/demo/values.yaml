@@ -1,0 +1,6 @@
+global:
+  cattle:
+    clusterId: ""
+    url: ""
+    systemDefaultRegistry: ""
+replicas: 1

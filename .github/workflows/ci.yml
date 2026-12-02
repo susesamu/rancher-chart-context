@@ -49,3 +49,15 @@ jobs:
           cache-dependency-path: test/render/go.sum
       - name: render tests
         run: make render CHARTS_REPO=rancher-charts
+
+  cli:
+    # Separate module: client-go and cobra stay out of the library.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: cmd/chartcontext/go.sum
+      - name: vet, test, build
+        run: make cli

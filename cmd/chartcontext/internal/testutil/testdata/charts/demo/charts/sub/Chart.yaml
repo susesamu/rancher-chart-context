@@ -1,0 +1,5 @@
+apiVersion: v2
+name: sub
+version: 9.9.9
+annotations:
+  catalog.cattle.io/namespace: must-not-be-read

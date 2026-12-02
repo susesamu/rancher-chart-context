@@ -1,0 +1,8 @@
+apiVersion: v2
+name: demo
+version: 1.2.0
+kubeVersion: ">= 1.30.0-0"
+annotations:
+  catalog.cattle.io/namespace: demo-system
+  catalog.cattle.io/release-name: demo
+  catalog.cattle.io/auto-install: demo-crd=match

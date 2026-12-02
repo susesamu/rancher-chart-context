@@ -53,6 +53,11 @@ if res.Blocked() { /* report res.Diagnostics */ }
   during migration.
 - **Explainable:** every placed or adopted value is an `Injection` with its rule ID and reason.
 
+## CLI
+
+`cmd/chartcontext` (a separate module) gives Helm users the same values: `make cli`, then e.g.
+`helm install ... -f <(bin/chartcontext values rancher-charts/rancher-monitoring)`. See [docs/cli.md](docs/cli.md).
+
 ## Development
 
 ```sh
@@ -61,6 +66,7 @@ make cover
 make fuzz       # fuzz path parsing and record decoding (FUZZTIME=30s per target)
 make fixtures   # refresh testdata/charts from rancher/charts and ob-team-charts clones
                 #   (CHARTS_REPO=../charts OB_CHARTS_REPO=../ob-team-charts)
+make cli        # vet, test and build the CLI (bin/chartcontext)
 make render     # render real charts with Helm v4 using the library's output (CHARTS_REPO=../charts)
 ```
 

@@ -1,4 +1,4 @@
-.PHONY: all fmt vet test cover fuzz fixtures render
+.PHONY: all fmt vet test cover fuzz fixtures render cli
 
 CHARTS_REPO ?= ../charts
 OB_CHARTS_REPO ?= ../ob-team-charts
@@ -31,3 +31,7 @@ fixtures:
 # Render real charts with the library's values (needs a rancher/charts clone).
 render:
 	cd test/render && CHARTS_REPO=$(abspath $(CHARTS_REPO)) go test -count=1 ./...
+
+# The CLI (separate module): vet, test and build bin/chartcontext.
+cli:
+	cd cmd/chartcontext && go vet ./... && go test -race -count=1 ./... && go build -o ../../bin/chartcontext .
