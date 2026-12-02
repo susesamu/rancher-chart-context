@@ -3,14 +3,20 @@
 Installs and upgrades Rancher charts with the values the Rancher UI would add, using your Rancher
 kubeconfig and your own `helm`. Rancher is only read from; changes go through helm.
 
-> Status: `install`, `upgrade`, `values`, `explain`, `facts`, `version`. Packaging as a Helm plugin
-> and `template` (for Argo CD) come next.
+> Status: `install`, `upgrade`, `template`, `values`, `explain`, `facts`, `version`.
 
-## Build
+## Get it
 
-```sh
-make cli    # bin/chartcontext
-```
+| How | Command |
+|---|---|
+| Binary | `make cli` builds `bin/chartcontext` |
+| Helm plugin | `make plugin` installs it as `helm rancher …` into the helm on `PATH` (Helm 3 or 4) |
+| Image | `docker build -t chartcontext .` (chartcontext + helm, for Argo CD) |
+
+As a plugin, every command is `helm rancher <command>`, and it runs the helm that invoked it.
+Helm passes `-n`, `--kube-context` and `--kubeconfig` to plugins as environment variables. When `-n` is
+not given, it arrives as `default`. `upgrade` then also looks in the chart's forced namespace, where `install` puts the release.
+The `install` info line about `default` being replaced means the same thing.
 
 ## Install and upgrade
 
@@ -45,6 +51,12 @@ On **upgrade**:
 - **Missing release:** `--install` installs it.
 
 `--dry-run-cli` prints the helm commands and their values files instead of running them. The output includes any secrets in your values.
+
+## Template
+
+`chartcontext template RELEASE CHART` renders the dependency charts, then the chart, to stdout with `helm template`, using the same
+values. Nothing is installed or recorded. It's meant for Argo CD; see [argocd.md](argocd.md). Template flags such as
+`--kube-version`, `--api-versions` and `--include-crds` pass through.
 
 ## Values only
 

@@ -65,3 +65,14 @@ func TestParseErrors(t *testing.T) {
 		t.Errorf("Forward = %q", a.Forward)
 	}
 }
+
+func TestParseTemplateFlags(t *testing.T) {
+	a, err := Parse([]string{"r", "c", "--kube-version", "1.34.2", "-a", "monitoring.coreos.com/v1", "--include-crds"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--kube-version=1.34.2", "--api-versions=monitoring.coreos.com/v1", "--include-crds"}
+	if !reflect.DeepEqual(a.Positionals, []string{"r", "c"}) || !reflect.DeepEqual(a.Forward, want) || !reflect.DeepEqual(a.ForwardDeps, want) {
+		t.Errorf("positionals %q forward %q deps %q", a.Positionals, a.Forward, a.ForwardDeps)
+	}
+}

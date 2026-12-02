@@ -30,11 +30,21 @@ chartcontext flags: --facts, --rancher-url, --cluster, --strict, --helm-bin, --d
 helm commands and values, including any secrets in them, instead of running them),
 --rancher-source, --enable-windows-rules, --block-on-version-mismatch.`
 
-func newReleaseCmd(o *options, getenv func(string) string, upgrade bool) *cobra.Command {
-	verb, short := "install", "Install a chart with the values the Rancher UI would add"
-	if upgrade {
-		verb, short = "upgrade", "Upgrade a release, refreshing the values Rancher added"
-	}
+// mode is the helm operation a release command performs.
+type mode string
+
+const (
+	modeInstall  mode = "install"
+	modeUpgrade  mode = "upgrade"
+	modeTemplate mode = "template" // render only, e.g. for an Argo CD plugin
+)
+
+func newReleaseCmd(o *options, getenv func(string) string, m mode) *cobra.Command {
+	verb, short := string(m), map[mode]string{
+		modeInstall:  "Install a chart with the values the Rancher UI would add",
+		modeUpgrade:  "Upgrade a release, refreshing the values Rancher added",
+		modeTemplate: "Render a chart, and its dependencies, with the values the Rancher UI would add",
+	}[m]
 	return &cobra.Command{
 		Use:                verb + " RELEASE CHART [flags] [-- helm flags]",
 		Short:              short,
@@ -52,7 +62,7 @@ func newReleaseCmd(o *options, getenv func(string) string, upgrade bool) *cobra.
 				return fmt.Errorf("usage: chartcontext %s RELEASE CHART [flags]", verb)
 			}
 			ro, c := o.withArgs(a), chartOptionsFrom(a, getenv)
-			return runRelease(cmd.Context(), ro, c, a, upgrade, a.Positionals[0], a.Positionals[1])
+			return runRelease(cmd.Context(), ro, c, a, m, a.Positionals[0], a.Positionals[1])
 		},
 	}
 }
@@ -101,7 +111,7 @@ type helmCall struct {
 	file   string // where values are written; args reference it
 }
 
-func runRelease(ctx context.Context, o *options, c *chartOptions, a *helmargs.Args, upgrade bool, release, ref string) error {
+func runRelease(ctx context.Context, o *options, c *chartOptions, a *helmargs.Args, m mode, release, ref string) error {
 	s, err := newSession(ctx, o, c, ref)
 	if err != nil {
 		return err
@@ -114,12 +124,19 @@ func runRelease(ctx context.Context, o *options, c *chartOptions, a *helmargs.Ar
 		return err
 	}
 	in := cc.Input{Operation: cc.Install, UserValues: newVals, Namespace: c.namespace, ReleaseName: release}
-	if upgrade {
-		ns := c.namespace
+	if m == modeUpgrade {
+		ns, forced := c.namespace, s.chart.Annotation(cc.AnnotationNamespace)
 		if ns == "" {
-			ns = s.chart.Annotation(cc.AnnotationNamespace)
+			ns = forced
 		}
 		d, err := getDeployed(ctx, helm, a.Conn, release, ns)
+		// Not where the user said (as a Helm plugin, an unset -n arrives as "default"): try the
+		// chart's forced namespace, where install put it.
+		if err == nil && d == nil && forced != "" && forced != ns {
+			if d, err = getDeployed(ctx, helm, a.Conn, release, forced); d != nil {
+				ns = forced
+			}
+		}
 		switch {
 		case err != nil:
 			return err
@@ -146,7 +163,7 @@ func runRelease(ctx context.Context, o *options, c *chartOptions, a *helmargs.Ar
 		target.ReleaseName = release
 	}
 
-	calls, err := planCalls(ctx, s, a, res, target, in.Operation == cc.Upgrade)
+	calls, err := planCalls(ctx, s, a, res, target, m, in.Operation == cc.Upgrade)
 	if err != nil {
 		return err
 	}
@@ -170,7 +187,7 @@ func runRelease(ctx context.Context, o *options, c *chartOptions, a *helmargs.Ar
 }
 
 // planCalls builds the helm commands: dependencies first, then the main chart.
-func planCalls(ctx context.Context, s *session, a *helmargs.Args, res cc.Result, target cc.Target, upgrade bool) ([]helmCall, error) {
+func planCalls(ctx context.Context, s *session, a *helmargs.Args, res cc.Result, target cc.Target, m mode, upgrade bool) ([]helmCall, error) {
 	nsArg := func(args []string) []string {
 		if target.Namespace != "" {
 			args = append(args, "--namespace="+target.Namespace)
@@ -189,10 +206,13 @@ func planCalls(ctx context.Context, s *session, a *helmargs.Args, res cc.Result,
 				return nil, err
 			}
 			vf := filepath.Join(s.tmp, d.Name+"-values.yaml")
-			args := nsArg([]string{"upgrade", "--install", d.ReleaseName, archive, "--reset-values", "--values=" + vf})
+			args, desc := []string{"upgrade", "--install", d.ReleaseName, archive, "--reset-values"}, "installing/upgrading"
+			if m == modeTemplate {
+				args, desc = []string{"template", d.ReleaseName, archive}, "rendering"
+			}
 			calls = append(calls, helmCall{
-				desc: fmt.Sprintf("installing/upgrading dependency %s %s", d.Name, d.Version), values: d.Values, file: vf,
-				args: append(args, a.ForwardDeps...),
+				desc: fmt.Sprintf("%s dependency %s %s", desc, d.Name, d.Version), values: d.Values, file: vf,
+				args: append(nsArg(append(args, "--values="+vf)), a.ForwardDeps...),
 			})
 		}
 	}
@@ -201,7 +221,7 @@ func planCalls(ctx context.Context, s *session, a *helmargs.Args, res cc.Result,
 	if err != nil {
 		return nil, err
 	}
-	if !a.Bool("no-record") {
+	if !a.Bool("no-record") && m != modeTemplate { // rendered manifests have no release to record on
 		enc, err := res.Record.Encode()
 		if err != nil {
 			return nil, err
@@ -215,7 +235,10 @@ func planCalls(ctx context.Context, s *session, a *helmargs.Args, res cc.Result,
 	vf := filepath.Join(s.tmp, "values.yaml")
 	args := []string{"install", target.ReleaseName, archive}
 	desc := "installing " + target.ReleaseName
-	if upgrade || a.Bool("install") {
+	switch {
+	case m == modeTemplate:
+		args, desc = []string{"template", target.ReleaseName, archive}, "rendering "+target.ReleaseName
+	case upgrade || a.Bool("install"):
 		args = []string{"upgrade", target.ReleaseName, archive, "--reset-values"}
 		if a.Bool("install") {
 			args = append(args, "--install")

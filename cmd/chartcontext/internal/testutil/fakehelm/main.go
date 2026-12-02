@@ -5,6 +5,7 @@
 //	pull REF --destination D     copies $FAKEHELM_ARCHIVES/<name>.tgz into D ("not found" if absent)
 //	package DIR --destination D  archives a chart directory
 //	verify FILE                  succeeds when FILE.prov exists
+//	template REL ARCHIVE         prints a fake manifest naming the chart and its values
 //	install|upgrade REL ARCHIVE  stores the release (values file and Chart.yaml annotations);
 //	                             a release named "fail" fails
 //	get metadata|values REL      prints the stored release as JSON
@@ -109,6 +110,17 @@ func run(args []string) error {
 		return nil
 	case "install", "upgrade":
 		return installOrUpgrade(args[0], args[1:], pos)
+	case "template":
+		chart, version, _, err := chartMeta(pos[1])
+		if err != nil {
+			return err
+		}
+		vals, _ := os.ReadFile(flag(args, "values", "f"))
+		fmt.Printf("---\n# Source: %s/templates/fake.yaml\n# release=%s namespace=%s chart=%s-%s\n", chart, pos[0], flag(args, "namespace", "n"), chart, version)
+		for _, l := range strings.Split(strings.TrimSpace(string(vals)), "\n") {
+			fmt.Println("# values: " + l)
+		}
+		return nil
 	case "get":
 		r, err := load(flag(args, "namespace", "n"), pos[1])
 		if err != nil {

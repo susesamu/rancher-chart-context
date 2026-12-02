@@ -64,9 +64,14 @@ var specs = map[string]spec{
 	"install": {false, read, false}, "description": {true, forward, false}, "history-max": {true, forward, false},
 	"post-renderer": {true, forward, false}, "post-renderer-args": {true, forward, false}, "name-template": {true, forward, false},
 	"labels": {true, forward, false}, "output": {true, forward, false},
+
+	// helm template (Argo CD passes the cluster's version and APIs)
+	"kube-version": {true, forward, true}, "api-versions": {true, forward, true}, "show-only": {true, forward, false},
+	"output-dir": {true, forward, false}, "include-crds": {false, forward, true}, "validate": {false, forward, true},
+	"skip-tests": {false, forward, true}, "is-upgrade": {false, forward, false},
 }
 
-var shorts = map[string]string{"n": "namespace", "f": "values", "o": "output", "g": "generate-name", "h": "help"}
+var shorts = map[string]string{"n": "namespace", "f": "values", "o": "output", "g": "generate-name", "h": "help", "a": "api-versions", "s": "show-only"}
 
 // Args is a parsed command line.
 type Args struct {

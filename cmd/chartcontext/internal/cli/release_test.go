@@ -271,3 +271,51 @@ func TestUpgradeWithoutRecordKeepsStaleValue(t *testing.T) {
 		t.Error("the upgrade (without --no-record) must add a record")
 	}
 }
+
+// template renders the dependencies, then the chart, to stdout; nothing is installed or recorded.
+func TestTemplate(t *testing.T) {
+	e := newEnv(t)
+	stdout, stderr, err := e.run(t, "template", "demo", "rancher-charts/demo", "--set", "replicas=4")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	crd, main := strings.Index(stdout, "chart=demo-crd-1.2.0"), strings.Index(stdout, "chart=demo-1.2.0")
+	if crd < 0 || main < 0 || crd > main {
+		t.Errorf("want the CRD chart rendered before the chart:\n%s", stdout)
+	}
+	for _, s := range []string{"namespace=demo-system", "# values:     clusterId: " + testutil.ClusterID, "# values: replicas: 4"} {
+		if !strings.Contains(stdout, s) {
+			t.Errorf("output lacks %q:\n%s", s, stdout)
+		}
+	}
+	if strings.Contains(stdout, "chartcontext:") {
+		t.Error("progress messages must go to stderr, not into the manifests")
+	}
+	if len(helmCalls(t, e, "install")) != 0 || len(helmCalls(t, e, "upgrade")) != 0 || testutil.Release(t, e.helm, "demo-system", "demo") != nil {
+		t.Error("template must not install")
+	}
+	for _, c := range helmCalls(t, e, "template") {
+		if strings.Contains(c, "recorded-") {
+			t.Errorf("template must not add the record: %s", c)
+		}
+	}
+}
+
+// As a Helm plugin, an unset -n arrives as HELM_NAMESPACE=default: upgrade still finds the release
+// in the chart's forced namespace.
+func TestUpgradeFindsReleaseInForcedNamespace(t *testing.T) {
+	e := newEnv(t)
+	if _, _, err := e.run(t, "install", "demo", "rancher-charts/demo"); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, err := e.run(t, "upgrade", "demo", "rancher-charts/demo", "-n", "default")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if rel := testutil.Release(t, e.helm, "demo-system", "demo"); rel == nil || rel["revision"] != float64(2) {
+		t.Errorf("release = %v", rel)
+	}
+	if testutil.Release(t, e.helm, "default", "demo") != nil {
+		t.Error("must not install a second copy in default")
+	}
+}

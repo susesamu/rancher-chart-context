@@ -106,7 +106,7 @@ func newVersionCmd(o *options) *cobra.Command {
 					if d.Path == "github.com/susesamu/rancher-chart-context" {
 						lib = d.Version
 						if d.Replace != nil {
-							lib = "local"
+							lib = "bundled" // built from the same source tree
 						}
 					}
 				}

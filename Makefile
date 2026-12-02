@@ -1,4 +1,4 @@
-.PHONY: all fmt vet test cover fuzz fixtures render cli
+.PHONY: all fmt vet test cover fuzz fixtures render cli plugin
 
 CHARTS_REPO ?= ../charts
 OB_CHARTS_REPO ?= ../ob-team-charts
@@ -35,3 +35,11 @@ render:
 # The CLI (separate module): vet, test and build bin/chartcontext.
 cli:
 	cd cmd/chartcontext && go vet ./... && go test -race -count=1 ./... && go build -o ../../bin/chartcontext .
+
+# Install the CLI as a Helm plugin from source (helm rancher ...), for the helm on PATH.
+plugin: cli
+	rm -rf build/plugin && mkdir -p build/plugin/rancher/bin
+	cp bin/chartcontext build/plugin/rancher/bin/
+	cp plugin/plugin.yaml build/plugin/rancher/
+	-helm plugin uninstall rancher >/dev/null 2>&1
+	helm plugin install build/plugin/rancher

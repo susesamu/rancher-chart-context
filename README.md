@@ -55,8 +55,10 @@ if res.Blocked() { /* report res.Diagnostics */ }
 
 ## CLI
 
-`cmd/chartcontext` (a separate module) gives Helm users the same values: `make cli`, then e.g.
-`helm install ... -f <(bin/chartcontext values rancher-charts/rancher-monitoring)`. See [docs/cli.md](docs/cli.md).
+`cmd/chartcontext` (a separate module) gives Helm users the same result as the UI:
+`chartcontext install rancher-monitoring rancher-charts/rancher-monitoring --create-namespace`, or
+`helm rancher install …` as a Helm plugin. `chartcontext template` does the same for Argo CD.
+See [docs/cli.md](docs/cli.md) and [docs/argocd.md](docs/argocd.md).
 
 ## Development
 
@@ -67,6 +69,7 @@ make fuzz       # fuzz path parsing and record decoding (FUZZTIME=30s per target
 make fixtures   # refresh testdata/charts from rancher/charts and ob-team-charts clones
                 #   (CHARTS_REPO=../charts OB_CHARTS_REPO=../ob-team-charts)
 make cli        # vet, test and build the CLI (bin/chartcontext)
+make plugin     # install it as a Helm plugin (helm rancher ...)
 make render     # render real charts with Helm v4 using the library's output (CHARTS_REPO=../charts)
 ```
 
