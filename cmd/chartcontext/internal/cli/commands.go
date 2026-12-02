@@ -47,15 +47,16 @@ Pass your own values with -f so Rancher's values don't override them. Diagnostic
 dependency charts to install first, are printed to stderr.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			res, index, err := resolve(cmd.Context(), o, c, args[0])
+			res, s, err := resolveInstall(cmd.Context(), o, c, args[0])
 			if err != nil {
 				return err
 			}
+			defer s.close()
 			if err := printDiagnostics(o.stderr, res); err != nil {
 				return err
 			}
 			for _, d := range res.Dependencies {
-				fmt.Fprintf(o.stderr, "note: install %s first: chartcontext values %s\n", depLabel(d), depRef(index, d))
+				fmt.Fprintf(o.stderr, "note: install %s first: chartcontext values %s\n", depLabel(d), depRef(s.index, d))
 			}
 			return write(o.stdout, o.output, res.Values)
 		},
@@ -71,10 +72,11 @@ func newExplainCmd(o *options, getenv func(string) string) *cobra.Command {
 		Short: "Show what Rancher adds to the chart and why",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			res, _, err := resolve(cmd.Context(), o, c, args[0])
+			res, s, err := resolveInstall(cmd.Context(), o, c, args[0])
 			if err != nil {
 				return err
 			}
+			s.close()
 			if o.output == "json" {
 				if err := write(o.stdout, "json", res); err != nil {
 					return err

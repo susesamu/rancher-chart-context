@@ -65,7 +65,8 @@ func NewRoot(stdout, stderr io.Writer, getenv func(string) string) *cobra.Comman
 	}
 	f.StringVar(&o.helmBin, "helm-bin", helmBin, "helm binary")
 
-	root.AddCommand(newFactsCmd(o), newValuesCmd(o, getenv), newExplainCmd(o, getenv), newVersionCmd(o))
+	root.AddCommand(newFactsCmd(o), newValuesCmd(o, getenv), newExplainCmd(o, getenv), newVersionCmd(o),
+		newReleaseCmd(o, getenv, false), newReleaseCmd(o, getenv, true))
 	return root
 }
 

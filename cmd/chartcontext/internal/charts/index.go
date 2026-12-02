@@ -16,7 +16,12 @@ type Index struct {
 	Fetcher   *Fetcher
 	MainRef   string
 	Overrides map[string]string
+
+	files map[string]string // dependency name -> local file, for installing it later
 }
+
+// File returns the local file of a dependency the index found ("" if none).
+func (i *Index) File(name string) string { return i.files[name] }
 
 var _ cc.ChartIndex = (*Index)(nil)
 
@@ -36,13 +41,17 @@ func (i *Index) Find(_ cc.RepoRef, name, version string) (*cc.Chart, error) {
 	if ref == "" {
 		return nil, fmt.Errorf("cannot locate dependency %s for %s; pass --dependency %s=REF", name, i.MainRef, name)
 	}
-	c, err := i.Fetcher.Load(i.Ctx, ref, version)
+	c, file, err := i.Fetcher.Load(i.Ctx, ref, version)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			return nil, nil // reported by the rule as a missing dependency
 		}
 		return nil, err
 	}
+	if i.files == nil {
+		i.files = map[string]string{}
+	}
+	i.files[name] = file
 	return &c, nil
 }
 

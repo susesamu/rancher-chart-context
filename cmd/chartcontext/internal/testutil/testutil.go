@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -169,20 +170,44 @@ func Tgz(t *testing.T, src, dst string) {
 	}
 }
 
-// FakeHelm writes a helm stand-in and returns its path and the file it logs calls to.
-//   - "helm env" prints HELM_REPOSITORY_CONFIG pointing at a repositories file that maps
-//     repo "rancher-charts" to https://charts.rancher.io and "other" to https://charts.example.com.
-//   - "helm pull <repo>/<name> --destination DIR" copies <name>.tgz built from ChartsDir();
-//     unknown charts fail with "not found".
+var (
+	fakeHelmOnce sync.Once
+	fakeHelmBin  string
+	fakeHelmErr  error
+)
+
+// FakeHelm returns a helm stand-in (see fakehelm/main.go) and the file it logs calls to. It knows
+// repo "rancher-charts" (https://charts.rancher.io) and "other" (https://charts.example.com), serves
+// the charts in ChartsDir() for helm pull, and keeps releases between calls of the same test.
 func FakeHelm(t *testing.T) (bin, log string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("fake helm is a shell script")
+		t.Skip("fake helm uses a shell wrapper")
 	}
+	fakeHelmOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "fakehelm-")
+		if err != nil {
+			fakeHelmErr = err
+			return
+		}
+		fakeHelmBin = filepath.Join(dir, "fakehelm")
+		_, file, _, _ := runtime.Caller(0)
+		cmd := exec.Command("go", "build", "-o", fakeHelmBin, "./fakehelm")
+		cmd.Dir = filepath.Dir(file)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			fakeHelmErr = fmt.Errorf("build fakehelm: %v\n%s", err, out)
+		}
+	})
+	if fakeHelmErr != nil {
+		t.Fatal(fakeHelmErr)
+	}
+
 	dir := t.TempDir()
-	archives := filepath.Join(dir, "archives")
-	if err := os.Mkdir(archives, 0o755); err != nil {
-		t.Fatal(err)
+	archives, state := filepath.Join(dir, "archives"), filepath.Join(dir, "state")
+	for _, d := range []string{archives, state} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	entries, _ := os.ReadDir(ChartsDir())
 	for _, e := range entries {
@@ -198,24 +223,30 @@ func FakeHelm(t *testing.T) (bin, log string) {
 		t.Fatal(err)
 	}
 	log = filepath.Join(dir, "calls.log")
-	script := fmt.Sprintf(`#!/bin/sh
-echo "$@" >> %[1]q
-case "$1" in
-env) echo 'HELM_REPOSITORY_CONFIG="%[2]s"' ;;
-pull)
-  ref="$2"; dest=""; shift 2
-  while [ $# -gt 0 ]; do [ "$1" = "--destination" ] && dest="$2"; shift; done
-  name="${ref##*/}"
-  if [ ! -f %[3]q/"$name".tgz ]; then echo "Error: chart \"$name\" not found" >&2; exit 1; fi
-  cp %[3]q/"$name".tgz "$dest"/ ;;
-*) echo "unexpected: $*" >&2; exit 1 ;;
-esac
-`, log, repos, archives)
+	script := fmt.Sprintf("#!/bin/sh\nFAKEHELM_LOG=%q FAKEHELM_STATE=%q FAKEHELM_ARCHIVES=%q FAKEHELM_REPOS=%q exec %q \"$@\"\n",
+		log, state, archives, repos, fakeHelmBin)
 	bin = filepath.Join(dir, "helm")
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin, log
+}
+
+// Release reads a release stored by the fake helm (nil if absent).
+func Release(t *testing.T, bin, namespace, name string) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(bin), "state", namespace+"__"+name+".json"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r map[string]any
+	if err := json.Unmarshal(b, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 // Calls returns the logged helm invocations.

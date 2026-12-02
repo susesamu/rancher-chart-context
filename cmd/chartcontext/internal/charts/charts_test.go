@@ -1,7 +1,11 @@
 package charts
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -67,7 +71,7 @@ func TestFetcherPullAndRepoDetection(t *testing.T) {
 	f := &Fetcher{Helm: helmexec.Helm{Bin: bin}, PullArgs: []string{"--devel"}, TempDir: t.TempDir()}
 	ctx := context.Background()
 
-	c, err := f.Load(ctx, "rancher-charts/demo", "1.2.0")
+	c, _, err := f.Load(ctx, "rancher-charts/demo", "1.2.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,14 +84,14 @@ func TestFetcherPullAndRepoDetection(t *testing.T) {
 		t.Errorf("helm pull call = %q", calls[0])
 	}
 
-	if c, err = f.Load(ctx, "other/demo", ""); err != nil || c.Repo.IsRancherRepo {
+	if c, _, err = f.Load(ctx, "other/demo", ""); err != nil || c.Repo.IsRancherRepo {
 		t.Errorf("non-Rancher repo: %+v, %v", c.Repo, err)
 	}
 	f.RancherSource = true
-	if c, _ = f.Load(ctx, "other/demo", ""); !c.Repo.IsRancherRepo {
+	if c, _, _ = f.Load(ctx, "other/demo", ""); !c.Repo.IsRancherRepo {
 		t.Error("--rancher-source must mark the repo as Rancher")
 	}
-	if _, err := f.Load(ctx, "rancher-charts/missing", ""); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, _, err := f.Load(ctx, "rancher-charts/missing", ""); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Errorf("missing chart: %v", err)
 	}
 }
@@ -118,7 +122,7 @@ func TestIndex(t *testing.T) {
 func TestRepoFlag(t *testing.T) {
 	bin, log := testutil.FakeHelm(t)
 	f := &Fetcher{Helm: helmexec.Helm{Bin: bin}, PullArgs: []string{"--repo=https://charts.rancher.io"}, TempDir: t.TempDir(), RepoURL: "https://charts.rancher.io"}
-	c, err := f.Load(context.Background(), "demo", "")
+	c, _, err := f.Load(context.Background(), "demo", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +134,78 @@ func TestRepoFlag(t *testing.T) {
 	}
 	if calls := testutil.Calls(t, log); len(calls) != 1 || !strings.Contains(calls[0], "--repo=https://charts.rancher.io") {
 		t.Errorf("calls = %v", calls)
+	}
+}
+
+func TestWithAnnotations(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "demo.tgz"), filepath.Join(dir, "out.tgz")
+	testutil.Tgz(t, filepath.Join(testutil.ChartsDir(), "demo"), src)
+	if err := WithAnnotations(src, dst, map[string]string{cc.AnnotationRecord: `{"v":1}`}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Read(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Annotation(cc.AnnotationRecord) != `{"v":1}` || c.Annotation(cc.AnnotationNamespace) != "demo-system" {
+		t.Errorf("annotations = %v", c.Annotations)
+	}
+	if c.Values["replicas"] != float64(1) || c.Version != "1.2.0" {
+		t.Errorf("chart content changed: %+v", c)
+	}
+	// The subchart's Chart.yaml is left alone.
+	_, _, sub, err := readEntry(t, dst, "demo/charts/sub/Chart.yaml")
+	if err != nil || strings.Contains(sub, "chartcontext") {
+		t.Errorf("subchart Chart.yaml modified: %q %v", sub, err)
+	}
+}
+
+// readEntry returns one file from an archive.
+func readEntry(t *testing.T, archive, name string) (string, int64, string, error) {
+	t.Helper()
+	f, err := os.Open(archive)
+	if err != nil {
+		return "", 0, "", err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return "", 0, "", err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return "", 0, "", err
+		}
+		if h.Name == name {
+			b, _ := io.ReadAll(tr)
+			return h.Name, h.Size, string(b), nil
+		}
+	}
+}
+
+func TestArchiveAndVerify(t *testing.T) {
+	bin, _ := testutil.FakeHelm(t)
+	f := &Fetcher{Helm: helmexec.Helm{Bin: bin}, TempDir: t.TempDir()}
+	tgz, err := f.Archive(context.Background(), filepath.Join(testutil.ChartsDir(), "demo"))
+	if err != nil || filepath.Base(tgz) != "demo-1.2.0.tgz" {
+		t.Fatalf("Archive(dir) = %q, %v", tgz, err)
+	}
+	if same, _ := f.Archive(context.Background(), tgz); same != tgz {
+		t.Errorf("Archive(tgz) = %q", same)
+	}
+
+	f.Verify = true
+	if _, _, err := f.Load(context.Background(), tgz, ""); err == nil {
+		t.Error("--verify without a .prov file must fail")
+	}
+	_ = os.WriteFile(tgz+".prov", []byte("sig"), 0o644)
+	if _, _, err := f.Load(context.Background(), tgz, ""); err != nil {
+		t.Errorf("verified archive: %v", err)
+	}
+	if _, _, err := f.Load(context.Background(), filepath.Join(testutil.ChartsDir(), "demo"), ""); err == nil {
+		t.Error("--verify on a directory must fail")
 	}
 }

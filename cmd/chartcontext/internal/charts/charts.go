@@ -28,24 +28,60 @@ type Fetcher struct {
 	RepoURL string
 	// RancherSource marks every chart as coming from a Rancher repo (for mirrored repos).
 	RancherSource bool
+	// Verify checks provenance: helm pull --verify for downloads, helm verify for local archives.
+	Verify  bool
+	Keyring string
 
 	repoURLs map[string]string // helm repo name -> URL, loaded on first use
 }
 
-// Load fetches ref at version ("" = latest) and reads it.
-func (f *Fetcher) Load(ctx context.Context, ref, version string) (cc.Chart, error) {
+// Load fetches ref at version ("" = latest) and reads it. It returns the chart and its local
+// file: ref itself for local paths, or the pulled archive.
+func (f *Fetcher) Load(ctx context.Context, ref, version string) (cc.Chart, string, error) {
 	file := ref
-	if _, err := os.Stat(ref); err != nil {
+	if fi, err := os.Stat(ref); err != nil {
 		if file, err = f.pull(ctx, ref, version); err != nil {
-			return cc.Chart{}, err
+			return cc.Chart{}, "", err
+		}
+	} else if f.Verify {
+		if fi.IsDir() {
+			return cc.Chart{}, "", fmt.Errorf("--verify needs a chart archive with its .prov file, not a directory: %s", ref)
+		}
+		args := []string{"verify", ref}
+		if f.Keyring != "" {
+			args = append(args, "--keyring="+f.Keyring)
+		}
+		if _, err := f.Helm.Run(ctx, args...); err != nil {
+			return cc.Chart{}, "", err
 		}
 	}
 	c, err := Read(file)
 	if err != nil {
-		return cc.Chart{}, err
+		return cc.Chart{}, "", err
 	}
 	c.Repo, err = f.repo(ctx, ref)
-	return c, err
+	return c, file, err
+}
+
+// Archive returns a .tgz for file: the file itself, or `helm package` of a chart directory (which
+// honors .helmignore).
+func (f *Fetcher) Archive(ctx context.Context, file string) (string, error) {
+	fi, err := os.Stat(file)
+	if err != nil || !fi.IsDir() {
+		return file, err
+	}
+	dir, err := os.MkdirTemp(f.TempDir, "package-")
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Helm.Run(ctx, "package", file, "--destination", dir); err != nil {
+		return "", err
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.tgz"))
+	if len(files) != 1 {
+		return "", fmt.Errorf("helm package %s: expected one archive, found %d", file, len(files))
+	}
+	return files[0], nil
 }
 
 // pull runs helm pull into a fresh directory and returns the archive path.

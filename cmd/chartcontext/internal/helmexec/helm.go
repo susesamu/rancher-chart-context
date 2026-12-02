@@ -5,7 +5,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -53,4 +55,26 @@ func (h Helm) Env(ctx context.Context) (map[string]string, error) {
 		env[k] = v
 	}
 	return env, sc.Err()
+}
+
+// Stream runs helm with its output going to stdout and stderr.
+func (h Helm) Stream(ctx context.Context, stdout, stderr io.Writer, args ...string) error {
+	cmd := exec.CommandContext(ctx, h.bin(), args...)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("helm %s: %w", args[0], err)
+	}
+	return nil
+}
+
+// JSON runs helm and decodes its stdout into out.
+func (h Helm) JSON(ctx context.Context, out any, args ...string) error {
+	b, err := h.Run(ctx, args...)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		return fmt.Errorf("helm %s: decode output: %w", args[0], err)
+	}
+	return nil
 }
